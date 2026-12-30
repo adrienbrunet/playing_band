@@ -14,7 +14,11 @@ Ouvre http://localhost:5173. Lance `npm test` pour vérifier le lecteur MIDI et 
 
 ## Charger ton morceau
 
-Clique sur **Charger un fichier MIDI** ou dépose un fichier `.mid` / `.midi` dans la zone prévue. Les fichiers restent dans la mémoire du navigateur. Les formats MIDI standard 0 et 1 sont pris en charge, y compris plusieurs canaux dans une même piste, les changements de tempo, le statut implicite des événements, la vélocité et la pédale de maintien. Les noms des pistes et les programmes General MIDI déterminent leur attribution initiale ; ouvre **Répartir les pistes** pour la modifier. Le canal 10 correspond aux percussions. Les fichiers sont limités à 10 Mo, 250 000 événements et une heure.
+Clique sur **Charger un fichier MIDI** ou dépose un fichier `.mid` / `.midi` dans la zone prévue. Les fichiers restent dans la mémoire du navigateur. Les formats MIDI standard 0 et 1 sont pris en charge, y compris plusieurs canaux dans une même piste, les changements de tempo, le statut implicite des événements, la vélocité et la pédale de maintien. Les fichiers sont limités à 10 Mo, 250 000 événements et une heure.
+
+Le canal 10 est réservé aux percussions. Pour les autres canaux, le lecteur cherche les noms et abréviations en français et en anglais dans le libellé de la piste, sans tenir compte des majuscules. Il reconnaît par exemple « Saxo alto », « TenorSax », « Batt. 2 », « Rock Drumkit », « Tpt. 1 » ou « Souba ». Sans correspondance, il utilise le programme General MIDI, puis l’ordre des pistes.
+
+Si plusieurs pistes utilisent le programme Tuba (58) et qu’aucune piste n’est attribuée au souba, le lecteur propose au souba celle dont la note médiane est la plus grave. En cas d’égalité ou si cette piste est explicitement nommée « Tuba », il conserve les attributions. Tu peux les modifier dans **Répartir les pistes**.
 
 Le site tente de lancer la lecture automatiquement. Si le navigateur bloque le son, appuie une fois sur le bouton de lecture. Le chargement d’un MIDI démarre la lecture lorsque le son est autorisé ; chaque morceau se répète automatiquement. La barre d’espace lance ou met en pause la lecture lorsque la page a le focus. Chaque musicien est un bouton accessible au clavier, et les préférences de réduction des animations sont respectées.
 
