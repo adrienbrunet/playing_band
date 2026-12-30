@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMidi } from '../src/midi.js';
-import { guessInstrument, arrangeSong, createDemo, instrumentIds, formatTime } from '../src/music.js';
+import { guessInstrument, guessInstruments, arrangeSong, createDemo, instrumentIds, formatTime } from '../src/music.js';
 import { midiFile, event, end, trackName, bandFixture } from './midi-fixture.js';
 
 test('format 1: six instrument tracks, percussion channel, and trailing rest', () => {
@@ -9,18 +9,57 @@ test('format 1: six instrument tracks, percussion channel, and trailing rest', (
   assert.equal(song.tracks.length, 6);
   assert.equal(song.duration, 1);
   assert.equal(song.bpm, 120);
-  assert.deepEqual(song.tracks.map(guessInstrument), instrumentIds);
+  assert.deepEqual(guessInstruments(song.tracks), instrumentIds);
   assert.equal(song.tracks[0].notes[0].duration, 0.5);
+});
+
+test('French and English instrument names and abbreviations match within track labels', () => {
+  const labels = {
+    drums: ['Drums', 'RockDrumkit', 'Batterie', 'BATT. 2', 'Perc.', 'Kick', 'Snare', 'Hi-Hat', 'Cymbales', 'Grosse caisse', 'Caisse claire'],
+    saxophone: ['Saxo alto', 'TenorSax', 'Saxophone basse'],
+    trumpet: ['Tromp. en Sib', 'Muted Trumpet', 'Cornet', 'Tpt. 1', 'Trp'],
+    trombone: ['Tromb. basse', 'Bass Trombone', 'Tbn', 'Trb. 2'],
+    sousaphone: ['Souba', 'Sousaphone', 'Soubassophone', 'Electric Bass', 'Basse'],
+    tuba: ['Bass Tuba', 'Tubas 1-2-3'],
+  };
+  for (const [instrument, names] of Object.entries(labels)) {
+    for (const name of names) {
+      const track = { name: `01_${name}_solo`, channel: 0, program: instrument === 'tuba' ? 56 : 58 };
+      assert.equal(guessInstrument(track, 0), instrument, name);
+    }
+  }
 });
 
 test('tuba matching respects explicit names and General MIDI programs', () => {
   assert.equal(guessInstrument({ name: 'Bass Tuba', channel: 0, program: 0 }, 0), 'tuba');
   assert.equal(guessInstrument({ name: 'Track 1', channel: 0, program: 58 }, 0), 'tuba');
   assert.equal(guessInstrument({ name: 'Sousaphone', channel: 0, program: 58 }, 0), 'sousaphone');
+  assert.equal(guessInstrument({ name: 'Souba', channel: 0, program: 58 }, 0), 'sousaphone');
+  assert.equal(guessInstrument({ name: 'Saxophone basse', channel: 0, program: 0 }, 0), 'saxophone');
   assert.equal(guessInstrument({ name: 'Tuba', channel: 9, program: 58 }, 0), 'drums');
   const fallback = Array.from({ length: 10 }, (_, index) => guessInstrument({ name: 'Untitled', channel: 0, program: 0 }, index));
   assert.ok(fallback.includes('tuba'));
   assert.ok(!fallback.includes('drums'));
+});
+
+test('shared tuba program gives the lower median part to the souba in either order', () => {
+  const parts = [[31, 45, 45, 53], [36, 38, 41]].map((pitches, channel) => [
+    ...event(0, 192 | channel, 58),
+    ...pitches.flatMap((pitch) => [...event(0, 144 | channel, pitch, 96), ...event(120, 128 | channel, pitch, 0)]),
+    ...end(),
+  ]);
+  const { tracks } = parseMidi(midiFile(parts));
+  assert.deepEqual(guessInstruments(tracks), ['tuba', 'sousaphone']);
+  assert.deepEqual(guessInstruments(tracks.toReversed()), ['sousaphone', 'tuba']);
+});
+
+test('the register rule preserves explicit parts, a lone tuba and tied medians', () => {
+  const tuba = { name: 'Piste 1', channel: 0, program: 58, notes: [{ midi: 45 }] };
+  const low = { ...tuba, name: 'Piste 2', notes: [{ midi: 38 }] };
+  assert.deepEqual(guessInstruments([tuba]), ['tuba']);
+  assert.deepEqual(guessInstruments([tuba, { ...tuba }]), ['tuba', 'tuba']);
+  assert.deepEqual(guessInstruments([tuba, { ...low, name: 'Bass Tuba' }]), ['tuba', 'tuba']);
+  assert.deepEqual(guessInstruments([tuba, low, { ...tuba, name: 'Souba' }]), ['tuba', 'tuba', 'sousaphone']);
 });
 
 test('format 0 splits instrument channels and reads running status / velocity-zero note off', () => {
