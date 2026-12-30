@@ -1,14 +1,15 @@
 export const instrumentIds = ['sousaphone', 'trumpet', 'trombone', 'saxophone', 'drums', 'tuba'];
+const tubaName = /tuba/i;
 
 export function guessInstrument(track, index) {
   const name = track.name.toLowerCase();
-  if (track.channel === 9 || /drum|percussion|batterie/.test(name)) return 'drums';
-  if (/sousa/.test(name)) return 'sousaphone';
-  if (/tuba/.test(name)) return 'tuba';
-  if (/bass|basse/.test(name)) return 'sousaphone';
-  if (/trombone/.test(name)) return 'trombone';
-  if (/trumpet|trompet|cornet/.test(name)) return 'trumpet';
+  if (track.channel === 9 || /drum|batt|perc|kick|snare|cymbal|hi[- _]?hat|grosse caisse|caisse claire/.test(name)) return 'drums';
+  if (/sousa|souba/.test(name)) return 'sousaphone';
+  if (tubaName.test(name)) return 'tuba';
+  if (/tromb|tbn|trb/.test(name)) return 'trombone';
+  if (/trump|tromp|cornet|tpt|trp/.test(name)) return 'trumpet';
   if (/sax/.test(name)) return 'saxophone';
+  if (/bass/.test(name)) return 'sousaphone';
   if (track.program === 58) return 'tuba';
   if (track.program >= 32 && track.program <= 39) return 'sousaphone';
   if (track.program === 57) return 'trombone';
@@ -16,6 +17,25 @@ export function guessInstrument(track, index) {
   if (track.program >= 64 && track.program <= 67) return 'saxophone';
   const melodicInstruments = instrumentIds.filter((id) => id !== 'drums');
   return melodicInstruments[index % melodicInstruments.length];
+}
+
+export function guessInstruments(tracks) {
+  const assignments = tracks.map(guessInstrument);
+  if (assignments.includes('sousaphone')) return assignments;
+
+  // General MIDI uses the same tuba sound for both parts in some exports.
+  const tubas = tracks.filter((track, i) => track.program === 58 && assignments[i] === 'tuba');
+  if (tubas.length < 2) return assignments;
+  const [lowest, next] = tubas.map((track) => {
+    const pitches = track.notes.map((note) => note.midi).sort((a, b) => a - b);
+    const mid = Math.floor(pitches.length / 2);
+    const median = pitches.length % 2 ? pitches[mid] : (pitches[mid - 1] + pitches[mid]) / 2;
+    return { track, median };
+  }).sort((a, b) => a.median - b.median);
+  if (lowest.median < next.median && !tubaName.test(lowest.track.name)) {
+    assignments[tracks.indexOf(lowest.track)] = 'sousaphone';
+  }
+  return assignments;
 }
 
 export function arrangeSong(song, assignments) {

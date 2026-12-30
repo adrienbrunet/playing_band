@@ -1,5 +1,5 @@
 import { instruments, musicianSvg, icon } from './band.js';
-import { createDemo, arrangeSong, guessInstrument, formatTime, instrumentIds } from './music.js';
+import { createDemo, arrangeSong, guessInstruments, formatTime, instrumentIds } from './music.js';
 import { parseMidi } from './midi.js';
 import { BandPlayer } from './audio.js';
 
@@ -154,7 +154,7 @@ async function loadFile(file) {
   try {
     const parsed = parseMidi(await file.arrayBuffer());
     sourceSong = { ...parsed, title: file.name.replace(/\.midi?$/i, '').replace(/[_-]/g, ' '), demo: false };
-    assignments = sourceSong.tracks.map(guessInstrument);
+    assignments = guessInstruments(sourceSong.tracks);
     song = arrangeSong(sourceSong, assignments);
     player.setSong(song);
     renderAssignments();
